@@ -1,0 +1,6 @@
+{
+  "name": "REAL POOL 3D",
+  "description": "Realistic 3D offline billiards PWA with Rapier physics, AI opponents, career progression, equipment upgrades, tournaments, and local Wi-Fi multiplayer.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
