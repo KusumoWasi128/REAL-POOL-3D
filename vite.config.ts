@@ -6,8 +6,10 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const base = process.env.GITHUB_ACTIONS === 'true' ? '/REAL-POOL-3D/' : '/';
+
   return {
-    base: '/REAL-POOL-3D/',
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -15,7 +17,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/REAL-POOL-3D/',
+          id: base,
           name: 'REAL POOL 3D',
           short_name: 'RealPool3D',
           description: 'Realistic 3D offline billiards PWA with Rapier physics, AI opponents, tournaments, and local Wi-Fi multiplayer.',
@@ -23,24 +25,24 @@ export default defineConfig(() => {
           background_color: '#06100b',
           display: 'standalone',
           orientation: 'landscape',
-          start_url: '/REAL-POOL-3D/',
-          scope: '/REAL-POOL-3D/',
+          start_url: base,
+          scope: base,
           categories: ['games', 'sports'],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
