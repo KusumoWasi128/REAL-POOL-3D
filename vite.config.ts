@@ -7,6 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/REAL-POOL-3D/',
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +15,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: '/REAL-POOL-3D/',
           name: 'REAL POOL 3D',
           short_name: 'RealPool3D',
           description: 'Realistic 3D offline billiards PWA with Rapier physics, AI opponents, tournaments, and local Wi-Fi multiplayer.',
@@ -22,8 +23,8 @@ export default defineConfig(() => {
           background_color: '#06100b',
           display: 'standalone',
           orientation: 'landscape',
-          start_url: '/',
-          scope: '/',
+          start_url: '/REAL-POOL-3D/',
+          scope: '/REAL-POOL-3D/',
           categories: ['games', 'sports'],
           icons: [
             {
