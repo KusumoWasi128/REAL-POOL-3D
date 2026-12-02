@@ -78,6 +78,7 @@ export class GameEngine {
 
   // Aiming & Strike state
   private aimAngle = 0;
+  private targetAimAngle = 0;
   private power = 0.65;
   private spinX = 0;
   private spinY = 0;
@@ -113,9 +114,9 @@ export class GameEngine {
         canInteract: () => this.canLocalPlayerInteract(),
         isBallInHand: () => this.hud.ballInHand && this.canLocalPlayerInteract(),
         getCuePos: () => this.getCueBallPos(),
-        getAimAngle: () => this.aimAngle,
+        getAimAngle: () => this.targetAimAngle,
         setAimAngle: (a) => {
-          this.aimAngle = a;
+          this.targetAimAngle = a;
           this.broadcastGuestAimIfNeeded();
         },
         onPlaceCueBall: (x, z) => {
@@ -215,6 +216,7 @@ export class GameEngine {
     this.spinX = 0;
     this.spinY = 0;
     this.aimAngle = 0;
+    this.targetAimAngle = 0;
 
     this.cameraCtrl.setTitleShowcase(false);
     this.cameraCtrl.setPreset(CameraPreset.PERSPECTIVE);
@@ -244,6 +246,7 @@ export class GameEngine {
           firstT.z - cfg.challenge.cueBallStart.z,
           firstT.x - cfg.challenge.cueBallStart.x,
         );
+        this.targetAimAngle = this.aimAngle;
       }
     } else if (cfg.variant === '9ball') {
       layout = [{ id: 0, x: HEAD_STRING_X, z: 0 }, ...createNineBallRack()];
@@ -327,6 +330,7 @@ export class GameEngine {
     if (this.config.wifiRole === 'host') {
       if (this.hud.activePlayer !== 2 || this.hud.phase !== 'aiming') return;
       if (pkt.kind === 'cue_aim') {
+        this.targetAimAngle = pkt.aimAngle;
         this.aimAngle = pkt.aimAngle;
         this.power = Math.max(0.06, Math.min(1, pkt.power));
         this.spinX = Math.max(-1, Math.min(1, pkt.spinX));
@@ -336,6 +340,7 @@ export class GameEngine {
           this.tryPlaceCueBall(pkt.x, pkt.z);
         }
       } else if (pkt.kind === 'shot_input') {
+        this.targetAimAngle = pkt.input.aimAngle;
         this.aimAngle = pkt.input.aimAngle;
         this.power = Math.max(0.06, Math.min(1, pkt.input.power));
         this.spinX = Math.max(-1, Math.min(1, pkt.input.spinX));
@@ -346,7 +351,7 @@ export class GameEngine {
   }
 
   getAimState(): { aimAngle: number; power: number; spinX: number; spinY: number } {
-    return { aimAngle: this.aimAngle, power: this.power, spinX: this.spinX, spinY: this.spinY };
+    return { aimAngle: this.targetAimAngle, power: this.power, spinX: this.spinX, spinY: this.spinY };
   }
 
   setPower(val: number): void {
@@ -401,12 +406,13 @@ export class GameEngine {
 
   executeLocalShot(): void {
     if (!this.canLocalPlayerInteract()) return;
+    this.aimAngle = this.targetAimAngle;
 
     if (this.config.mode === GameMode.WIFI_MP && this.config.wifiRole === 'guest') {
       webRTCManager.send({
         kind: 'shot_input',
         input: {
-          aimAngle: this.aimAngle,
+          aimAngle: this.targetAimAngle,
           power: this.power,
           spinX: this.spinX,
           spinY: this.spinY,
@@ -426,7 +432,7 @@ export class GameEngine {
     ) {
       webRTCManager.send({
         kind: 'cue_aim',
-        aimAngle: this.aimAngle,
+        aimAngle: this.targetAimAngle,
         power: this.power,
         spinX: this.spinX,
         spinY: this.spinY,
@@ -499,6 +505,16 @@ export class GameEngine {
 
     if (!this.paused) {
       this.inputCtrl.processHeldKeys(dt);
+
+      const aimDiff = Math.atan2(
+        Math.sin(this.targetAimAngle - this.aimAngle),
+        Math.cos(this.targetAimAngle - this.aimAngle),
+      );
+      if (Math.abs(aimDiff) > 1e-5) {
+        this.aimAngle += aimDiff * (1 - Math.exp(-22 * dt));
+      } else {
+        this.aimAngle = this.targetAimAngle;
+      }
 
       // Time attack countdown
       if (this.config.mode === GameMode.TIME_ATTACK && this.hud.phase !== 'game_over') {
@@ -1044,12 +1060,13 @@ export class GameEngine {
           this.physics.placeCueBall(shot.cueBallPlacement.x, shot.cueBallPlacement.z);
           this.sceneMgr.syncBalls(this.physics.getSnapshots());
         }
-        this.aimAngle = shot.aimAngle;
+        this.targetAimAngle = shot.aimAngle;
         this.power = shot.power;
         this.spinX = shot.spinX;
         this.spinY = shot.spinY;
       },
       (shot) => {
+        this.targetAimAngle = shot.aimAngle;
         this.aimAngle = shot.aimAngle;
         this.power = shot.power;
         this.spinX = shot.spinX;

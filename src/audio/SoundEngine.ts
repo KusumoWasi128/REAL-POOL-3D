@@ -78,93 +78,182 @@ export class SoundEngine {
     this.playNoiseBurst(0.035, 1800, vol * 0.25);
   }
 
+  private rollingLowpass: BiquadFilterNode | null = null;
+
   playBallCollision(intensity: number): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastBallClackAt < 18 && intensity < 0.4) return;
+    if (nowMs - this.lastBallClackAt < 16 && intensity < 0.35) return;
     this.lastBallClackAt = nowMs;
 
     const now = this.ctx.currentTime;
-    const vol = Math.min(0.95, Math.max(0.05, intensity));
+    const vol = Math.min(0.95, Math.max(0.06, Math.pow(intensity, 0.82)));
 
-    // Phenolic resin clack (two high-Q resonant partials)
-    const freqs = [2450 + Math.random() * 180, 4120 + Math.random() * 240];
-    freqs.forEach((f, idx) => {
-      if (!this.ctx || !this.sfxGain) return;
+    // 1. Crisp 3ms phenolic contact crack transient
+    this.playNoiseBurst(0.008, 3600, vol * 0.36, 1.4);
+
+    // 2. Fixed-frequency spheroidal resin modes (real billiard balls ring at constant pitch, no sweep)
+    const jitter = 0.975 + Math.random() * 0.05;
+    const partials: Array<[number, number, number]> = [
+      [1920 * jitter, 0.48, 0.024],
+      [3260 * jitter, 0.32, 0.018],
+      [4880 * jitter, 0.16, 0.013],
+    ];
+    for (const [freq, amp, decay] of partials) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.035);
-      gain.gain.setValueAtTime(vol * (idx === 0 ? 0.55 : 0.25), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol * amp, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + decay);
       osc.connect(gain);
       gain.connect(this.sfxGain);
       osc.start(now);
-      osc.stop(now + 0.05);
-    });
+      osc.stop(now + decay + 0.005);
+    }
+
+    // 3. Subtle low physical ball-mass knock on harder impacts
+    if (vol > 0.18) {
+      const thump = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(360, now);
+      thump.frequency.exponentialRampToValueAtTime(145, now + 0.014);
+      thumpGain.gain.setValueAtTime(vol * 0.16, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+      thump.connect(thumpGain);
+      thumpGain.connect(this.sfxGain);
+      thump.start(now);
+      thump.stop(now + 0.02);
+    }
   }
 
   playCushionHit(intensity: number): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const now = this.ctx.currentTime;
-    const vol = Math.min(0.85, Math.max(0.08, intensity));
+    const vol = Math.min(0.88, Math.max(0.08, intensity));
+
+    // Vulcanized rubber cushion thump
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+    osc.frequency.setValueAtTime(112, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.075);
     gain.gain.setValueAtTime(vol * 0.55, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     osc.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.12);
+    osc.stop(now + 0.1);
+
+    // Subtle cloth-covered rail brush
+    this.playNoiseBurst(0.028, 320, vol * 0.18, 1.0);
   }
 
   playPocketDrop(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const now = this.ctx.currentTime;
-    // Leather pocket rattle + ball drop thud
-    this.playNoiseBurst(0.08, 650, 0.32);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(195, now + 0.03);
-    osc.frequency.exponentialRampToValueAtTime(68, now + 0.19);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.45, now + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-    osc.start(now);
-    osc.stop(now + 0.23);
+
+    // Stage 1: Pocket jaw / rim tap
+    const jawOsc = this.ctx.createOscillator();
+    const jawGain = this.ctx.createGain();
+    jawOsc.type = 'triangle';
+    jawOsc.frequency.setValueAtTime(245, now);
+    jawOsc.frequency.exponentialRampToValueAtTime(135, now + 0.032);
+    jawGain.gain.setValueAtTime(0.28, now);
+    jawGain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+    jawOsc.connect(jawGain);
+    jawGain.connect(this.sfxGain);
+    jawOsc.start(now);
+    jawOsc.stop(now + 0.042);
+    this.playNoiseBurstAt(now, 0.028, 950, 0.18, 1.1);
+
+    // Stage 2: Deep muffled leather cup bottom thud
+    const t2 = now + 0.062;
+    const cupOsc = this.ctx.createOscillator();
+    const cupGain = this.ctx.createGain();
+    cupOsc.type = 'sine';
+    cupOsc.frequency.setValueAtTime(115, t2);
+    cupOsc.frequency.exponentialRampToValueAtTime(52, t2 + 0.078);
+    cupGain.gain.setValueAtTime(0.48, t2);
+    cupGain.gain.exponentialRampToValueAtTime(0.001, t2 + 0.092);
+    cupOsc.connect(cupGain);
+    cupGain.connect(this.sfxGain);
+    cupOsc.start(t2);
+    cupOsc.stop(t2 + 0.098);
+    this.playNoiseBurstAt(t2, 0.062, 360, 0.26, 0.9);
+
+    // Stage 3: Soft settle rattle in pocket well
+    const t3 = now + 0.145;
+    const settleOsc = this.ctx.createOscillator();
+    const settleGain = this.ctx.createGain();
+    settleOsc.type = 'triangle';
+    settleOsc.frequency.setValueAtTime(150, t3);
+    settleOsc.frequency.exponentialRampToValueAtTime(82, t3 + 0.048);
+    settleGain.gain.setValueAtTime(0.18, t3);
+    settleGain.gain.exponentialRampToValueAtTime(0.001, t3 + 0.056);
+    settleOsc.connect(settleGain);
+    settleGain.connect(this.sfxGain);
+    settleOsc.start(t3);
+    settleOsc.stop(t3 + 0.062);
+    this.playNoiseBurstAt(t3, 0.038, 680, 0.12, 1.0);
   }
 
   updateRollingSpeed(maxSpeed: number): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
-    if (!this.rollingGain) {
-      const bufferSize = this.ctx.sampleRate;
+    if (!this.rollingGain || !this.rollingLowpass) {
+      // Seamless 2-second brownian slate-felt rumble buffer (zero harsh white-noise hiss)
+      const bufferSize = this.ctx.sampleRate * 2;
       const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
       const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.038 * white) / 1.038;
+        data[i] = lastOut * 3.2;
+      }
+      // Smooth loop seam crossfade
+      const fadeSamples = Math.min(1024, Math.floor(bufferSize * 0.05));
+      for (let i = 0; i < fadeSamples; i++) {
+        const w = i / fadeSamples;
+        data[i] = data[i] * w + data[bufferSize - fadeSamples + i] * (1 - w);
+      }
+
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 340;
-      filter.Q.value = 1.6;
+
+      const lowpass = this.ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 140;
+      lowpass.Q.value = 0.85;
+
+      const slateBody = this.ctx.createBiquadFilter();
+      slateBody.type = 'peaking';
+      slateBody.frequency.value = 145;
+      slateBody.Q.value = 1.1;
+      slateBody.gain.value = 4.5;
+
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      src.connect(filter);
-      filter.connect(gain);
+
+      src.connect(lowpass);
+      lowpass.connect(slateBody);
+      slateBody.connect(gain);
       gain.connect(this.sfxGain);
       src.start();
+
+      this.rollingLowpass = lowpass;
       this.rollingGain = gain;
     }
-    const target = maxSpeed > 0.08 ? Math.min(0.11, maxSpeed * 0.018) : 0;
-    this.rollingGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
+
+    const now = this.ctx.currentTime;
+    const speedRatio = Math.min(1, Math.max(0, maxSpeed / 6.5));
+    const targetVol = maxSpeed > 0.04 ? Math.min(0.22, Math.pow(speedRatio, 0.85) * 0.2) : 0;
+    const targetFreq = 90 + speedRatio * 290;
+
+    this.rollingGain.gain.setTargetAtTime(targetVol, now, 0.045);
+    this.rollingLowpass.frequency.setTargetAtTime(targetFreq, now, 0.05);
   }
 
   playMenuClick(): void {
@@ -266,10 +355,20 @@ export class SoundEngine {
     }
   }
 
-  private playNoiseBurst(duration: number, centerFreq: number, volume: number): void {
+  private playNoiseBurst(duration: number, centerFreq: number, volume: number, q = 1.0): void {
+    if (!this.ctx) return;
+    this.playNoiseBurstAt(this.ctx.currentTime, duration, centerFreq, volume, q);
+  }
+
+  private playNoiseBurstAt(
+    startTime: number,
+    duration: number,
+    centerFreq: number,
+    volume: number,
+    q = 1.0,
+  ): void {
     if (!this.ctx || !this.sfxGain) return;
-    const now = this.ctx.currentTime;
-    const len = Math.floor(this.ctx.sampleRate * duration);
+    const len = Math.max(8, Math.floor(this.ctx.sampleRate * duration));
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
@@ -280,13 +379,14 @@ export class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = centerFreq;
+    filter.Q.value = q;
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.sfxGain);
-    src.start(now);
+    src.start(startTime);
   }
 }
 
